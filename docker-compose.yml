@@ -6,6 +6,7 @@ services:
       context: ./latest
       tags:
         - "ghcr.io/gnzsnz/ib-gateway:latest"
+        - "us-east4-docker.pkg.dev/veloxly/pysystemtrade/ib-gateway:latest"
     image: ghcr.io/gnzsnz/ib-gateway:latest
     environment:
       TWS_USERID: ${TWS_USERID}
@@ -47,6 +48,6 @@ services:
     #      - ${PWD}/tws_settings/:${TWS_SETTINGS_PATH:-/home/ibgateway/Jts}
     #      - ${PWD}/ssh/:/home/ibgateway/.ssh
     ports:
-      - "127.0.0.1:4001:4003"
-      - "127.0.0.1:4002:4004"
-      - "127.0.0.1:5900:5900"
+      - "4001:4003"
+      - "4002:4004"
+      - "0.0.0.0:5900:5900"
