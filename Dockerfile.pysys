@@ -1,0 +1,31 @@
+# Dockerfile for extending veloxly/pysystemtrade:latest with gcsfuse support
+FROM veloxly/pysystemtrade:latest
+
+USER root
+
+# Install dependencies for gcsfuse
+RUN apt-get update && \
+    apt-get install -y curl gnupg lsb-release fuse socat netcat-openbsd
+
+# Add gcsfuse repository and install gcsfuse
+RUN echo "deb http://packages.cloud.google.com/apt gcsfuse-$(lsb_release -c -s) main" | \
+    tee /etc/apt/sources.list.d/gcsfuse.list && \
+    curl https://packages.cloud.google.com/apt/doc/apt-key.gpg | apt-key add - && \
+    apt-get update && \
+    apt-get install -y iputils-ping vim gcsfuse
+
+# Create mount point
+RUN mkdir -p /mnt/gcs
+
+# Copy the mount-gcs-buckets.sh script into the container
+COPY mount-gcs-buckets.sh /usr/local/bin/mount-gcs-buckets.sh
+COPY test_ib_connect.py /app/test_ib_connect.py
+
+# Make the script executable
+RUN chmod +x /usr/local/bin/mount-gcs-buckets.sh
+
+# Set default user back to the original (if needed)
+# USER pysystemtrade
+
+# Set the default command to execute the mount-gcs-buckets.sh script
+CMD ["/usr/local/bin/mount-gcs-buckets.sh"]
