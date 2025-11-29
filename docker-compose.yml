@@ -4,6 +4,8 @@ services:
     restart: always
     build:
       context: ./latest
+      platforms:
+       - "linux/amd64"
       tags:
         - "ghcr.io/gnzsnz/ib-gateway:latest"
         - "us-east4-docker.pkg.dev/veloxly/pysystemtrade/ib-gateway:latest"
@@ -51,3 +53,9 @@ services:
       - "4001:4003"
       - "4002:4004"
       - "0.0.0.0:5900:5900"
+    networks:
+      - ibnet
+
+networks:
+  ibnet:
+    driver: bridge

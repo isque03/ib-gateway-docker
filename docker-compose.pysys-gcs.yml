@@ -1,5 +1,19 @@
 name: algo-trader
 services:
+  pysystemtrade-job:
+    build:
+      context: ../PYSYS_STAGING
+      dockerfile: Dockerfile.gcsfuse.job 
+    image: veloxly/pysystemtrade-gcsfuse-job:latest
+    privileged: true
+    volumes:
+      - ~/.gcp/veloxly-8737756f2f3c.json:/key.json:ro
+    environment:
+      JOB_COMMAND: "run_capital_update"
+      DO_CONNECTIVITY_CHECK: "true"
+    command: []
+    networks:
+      - ibnet
   ib-gateway:
     restart: always
     container_name: ib-gateway
@@ -56,14 +70,16 @@ services:
     tty: true
     container_name: pysystemtrade
     build:
-      platforms:
-        - "linux/amd64"
+      dockerfile: Dockerfile.pysys 
     volumes:
       - ~/.gcp/veloxly-8737756f2f3c.json:/key.json:ro
     networks:
-      - ibnet
-
+      ibnet:
+        ipv4_address: 172.21.0.3
 networks:
   ibnet:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/16
 
