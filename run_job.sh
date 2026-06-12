@@ -47,13 +47,4 @@ else
   echo "  Using image: veloxly/pysystemtrade:latest"
   /usr/local/bin/docker compose -f "$ROOT_FOLDER$COMPOSE_FILE" run --rm "${COMMON_FLAGS[@]}" "$SERVICE_NAME"
   echo " -> Job $JOB_NAME finished; container $CONTAINER_NAME removed."
-
-  # Docker bind mounts on macOS don't propagate mtime from the container to the host.
-  # Touch parquet files after price jobs so timestamps reflect actual write time.
-  if [[ "$JOB_NAME" == *"price"* || "$JOB_NAME" == *"adjusted"* || "$JOB_NAME" == *"multiple"* ]]; then
-    PARQUET_BASE="/Users/adamb/WORK/TRADING/DATA/pysys-data/parquet"
-    find "$PARQUET_BASE/futures_adjusted_prices" "$PARQUET_BASE/futures_multiple_prices" \
-         "$PARQUET_BASE/futures_contract_prices" -name "*.parquet" -exec touch {} \; 2>/dev/null || true
-    echo " -> Parquet mtimes updated."
-  fi
 fi
