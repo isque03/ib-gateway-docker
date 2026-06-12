@@ -2,9 +2,18 @@
 #
 # rebuild-all.sh - Rebuild both base and job Docker images
 #
+# ⭐ RECOMMENDED SCRIPT for rebuilding pysystemtrade containers
+#
 # This script rebuilds the complete container stack:
-#   1. Base image (veloxly/pysystemtrade:latest) from PYSYS_STAGING
+#   1. Base image (veloxly/pysystemtrade:latest) from PYSYS_STAGING/pysystemtrade/
 #   2. Job image (veloxly/pysystemtrade-gcsfuse-job:latest) from ib-gateway-docker
+#
+# SOURCE OF TRUTH: PYSYS_STAGING/pysystemtrade/ is the official source
+#
+# Consolidation Note (2025-12-03):
+# - Base image builds from PYSYS_STAGING/pysystemtrade/ (source of truth)
+# - Job image extends base and uses PYSYS_STAGING/Dockerfile.gcsfuse.job
+# - Both folders are synced with origin/master (isque03 fork)
 #
 # Usage:
 #   ./rebuild-all.sh [--no-push]

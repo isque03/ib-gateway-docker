@@ -1,4 +1,16 @@
-# Dockerfile for extending veloxly/pysystemtrade:latest with gcsfuse support
+# Dockerfile for alternative pysystemtrade-gcsfuse image
+#
+# ⚠️  NOTE: This is an ALTERNATIVE image variant
+# - Standard job image: veloxly/pysystemtrade-gcsfuse-job:latest (from PYSYS_STAGING/Dockerfile.gcsfuse.job)
+# - This image: pysystemtrade-gcsfuse (alternative variant)
+#
+# SOURCE OF TRUTH: Extends veloxly/pysystemtrade:latest (built from PYSYS_STAGING/pysystemtrade/)
+#
+# Consolidation Note (2025-12-03):
+# - Base image (veloxly/pysystemtrade:latest) is built from PYSYS_STAGING/pysystemtrade/
+# - This is an alternative gcsfuse variant, not the standard job image
+# - For standard job image, see PYSYS_STAGING/Dockerfile.gcsfuse.job
+
 FROM veloxly/pysystemtrade:latest
 
 USER root

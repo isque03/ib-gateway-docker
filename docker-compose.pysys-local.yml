@@ -1,0 +1,87 @@
+# Docker Compose for pysystemtrade jobs — local disk, no gcsfuse.
+#
+# Data lives on local disk; GCS is backup only (synced nightly via cron).
+# Build: docker build -f ../PYSYS_STAGING/Dockerfile.local.job -t veloxly/pysystemtrade-local-job:latest ../PYSYS_STAGING
+#
+name: algo-trader
+services:
+  pysystemtrade-local-job:
+    build:
+      context: ../PYSYS_STAGING
+      dockerfile: Dockerfile.local.job
+    image: veloxly/pysystemtrade-local-job:latest
+    volumes:
+      - /Users/adamb/WORK/TRADING/DATA/pysys-data:/app/data
+      - /Users/adamb/WORK/TRADING/DATA/pysys-private:/pysystemtrade/private
+      - /Users/adamb/WORK/TRADING/DATA/pysys-reports:/app/reports
+      - /Users/adamb/WORK/TRADING/JOB_LOGS:/app/JOB_LOGS:ro
+    environment:
+      PYSYS_CODE: /pysystemtrade
+      PYTHONPATH: /pysystemtrade
+      ECHO_PATH: /app/echos
+      SCRIPT_PATH: /pysystemtrade/sysproduction/linux/scripts
+      MONGO_BACKUP_PATH: /app/data/mongo_dump
+      JOB_LOGS_PATH: /app/JOB_LOGS
+      REPORTS_PATH: /app/reports
+      DATA_REPORTS_PATH: /app/data/reports
+      JOB_COMMAND: "run_capital_update"
+      DO_CONNECTIVITY_CHECK: "false"
+    command: []
+    networks:
+      - ibnet
+
+  ib-gateway:
+    restart: always
+    container_name: ib-gateway
+    build:
+      context: ./latest
+      platforms:
+        - "linux/amd64"
+    image: ghcr.io/gnzsnz/ib-gateway:latest
+    environment:
+      TWS_USERID: ${TWS_USERID}
+      TWS_PASSWORD: ${TWS_PASSWORD}
+      TRADING_MODE: ${TRADING_MODE:-paper}
+      TWS_USERID_PAPER: ${TWS_USERID_PAPER:-}
+      TWS_PASSWORD_PAPER: ${TWS_PASSWORD_PAPER:-}
+      TWS_SETTINGS_PATH: ${TWS_SETTINGS_PATH:-}
+      TWS_ACCEPT_INCOMING: ${TWS_ACCEPT_INCOMING:-manual}
+      READ_ONLY_API: ${READ_ONLY_API:-}
+      VNC_SERVER_PASSWORD: ${VNC_SERVER_PASSWORD:-}
+      TWOFA_TIMEOUT_ACTION: ${TWOFA_TIMEOUT_ACTION:-exit}
+      BYPASS_WARNING: ${BYPASS_WARNING:-}
+      AUTO_RESTART_TIME: ${AUTO_RESTART_TIME:-}
+      AUTO_LOGOFF_TIME: ${AUTO_LOGOFF_TIME:-}
+      TWS_COLD_RESTART: ${TWS_COLD_RESTART:-}
+      SAVE_TWS_SETTINGS: ${SAVE_TWS_SETTINGS:-}
+      RELOGIN_AFTER_TWOFA_TIMEOUT: ${RELOGIN_AFTER_TWOFA_TIMEOUT:-no}
+      TWOFA_EXIT_INTERVAL: ${TWOFA_EXIT_INTERVAL:-60}
+      TWOFA_DEVICE: ${TWOFA_DEVICE:-}
+      EXISTING_SESSION_DETECTED_ACTION: ${EXISTING_SESSION_DETECTED_ACTION:-primary}
+      ALLOW_BLIND_TRADING: ${ALLOW_BLIND_TRADING:-no}
+      TIME_ZONE: ${TIME_ZONE:-Etc/UTC}
+      TZ: ${TIME_ZONE:-Etc/UTC}
+      CUSTOM_CONFIG: ${CUSTOM_CONFIG:-NO}
+      JAVA_HEAP_SIZE: ${JAVA_HEAP_SIZE:-}
+      SSH_TUNNEL: ${SSH_TUNNEL:-}
+      SSH_OPTIONS: ${SSH_OPTIONS:-}
+      SSH_ALIVE_INTERVAL: ${SSH_ALIVE_INTERVAL:-}
+      SSH_ALIVE_COUNT: ${SSH_ALIVE_COUNT:-}
+      SSH_PASSPHRASE: ${SSH_PASSPHRASE:-}
+      SSH_REMOTE_PORT: ${SSH_REMOTE_PORT:-}
+      SSH_USER_TUNNEL: ${SSH_USER_TUNNEL:-}
+      SSH_RESTART: ${SSH_RESTART:-}
+      SSH_VNC_PORT: ${SSH_VNC_PORT:-}
+    ports:
+      - "4001:4003"
+      - "4002:4004"
+      - "0.0.0.0:5900:5900"
+    networks:
+      - ibnet
+
+networks:
+  ibnet:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/16

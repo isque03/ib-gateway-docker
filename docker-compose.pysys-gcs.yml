@@ -1,9 +1,22 @@
+# Docker Compose configuration for pysystemtrade jobs with IB Gateway
+#
+# SOURCE OF TRUTH: pysystemtrade-job builds from PYSYS_STAGING/pysystemtrade/
+#
+# Consolidation Note (2025-12-03):
+# - Build context: ../PYSYS_STAGING (contains pysystemtrade/ source of truth)
+# - Dockerfile: PYSYS_STAGING/Dockerfile.gcsfuse.job
+# - Base image: veloxly/pysystemtrade:latest (built from PYSYS_STAGING/pysystemtrade/)
+#
+# Network name: algo-trader (important for service discovery and container networking)
 name: algo-trader
 services:
   pysystemtrade-job:
+    # Build from PYSYS_STAGING (source of truth for pysystemtrade code)
+    # Build context: ../PYSYS_STAGING
+    # Dockerfile: PYSYS_STAGING/Dockerfile.gcsfuse.job
     build:
       context: ../PYSYS_STAGING
-      dockerfile: Dockerfile.gcsfuse.job 
+      dockerfile: Dockerfile.gcsfuse.job
     image: veloxly/pysystemtrade-gcsfuse-job:latest
     privileged: true
     volumes:
@@ -70,16 +83,15 @@ services:
     tty: true
     container_name: pysystemtrade
     build:
-      dockerfile: Dockerfile.pysys 
+      dockerfile: Dockerfile.pysys
     volumes:
       - ~/.gcp/veloxly-8737756f2f3c.json:/key.json:ro
     networks:
       ibnet:
-        ipv4_address: 172.21.0.3
+        ipv4_address: 172.21.0.4
 networks:
   ibnet:
     driver: bridge
     ipam:
       config:
         - subnet: 172.21.0.0/16
-
