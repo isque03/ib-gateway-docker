@@ -1,21 +1,21 @@
-# Docker Compose for pysystemtrade jobs — local disk, no gcsfuse.
+# Docker Compose for pysystemtrade jobs — local disk mode.
 #
-# Data lives on local disk; GCS is backup only (synced nightly via cron).
-# Build: docker build -f ../PYSYS_STAGING/Dockerfile.local.job -t veloxly/pysystemtrade-local-job:latest ../PYSYS_STAGING
+# Uses veloxly/pysystemtrade:latest (same image as GCS mode) with DATA_MODE=local,
+# which skips gcsfuse and relies on bind mounts for data access.
+# GCS is backup only, synced nightly via cron.
+# Build: docker build -f ../PYSYS_STAGING/Dockerfile -t veloxly/pysystemtrade:latest ../PYSYS_STAGING
 #
 name: algo-trader
 services:
   pysystemtrade-local-job:
-    build:
-      context: ../PYSYS_STAGING
-      dockerfile: Dockerfile.local.job
-    image: veloxly/pysystemtrade-local-job:latest
+    image: veloxly/pysystemtrade:latest
     volumes:
       - /Users/adamb/WORK/TRADING/DATA/pysys-data:/app/data
       - /Users/adamb/WORK/TRADING/DATA/pysys-private:/pysystemtrade/private
       - /Users/adamb/WORK/TRADING/DATA/pysys-reports:/app/reports
       - /Users/adamb/WORK/TRADING/JOB_LOGS:/app/JOB_LOGS:ro
     environment:
+      DATA_MODE: "local"
       PYSYS_CODE: /pysystemtrade
       PYTHONPATH: /pysystemtrade
       ECHO_PATH: /app/echos
