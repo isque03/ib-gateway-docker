@@ -8,12 +8,19 @@
 name: algo-trader
 services:
   pysystemtrade-local-job:
+    # Local-only image (built via PYSYS_STAGING/build.sh / rebuild-all.sh).
+    # never: do not attempt Docker Hub pull — this repo is not public, and a
+    # missing local image must fail loudly rather than hang on auth errors.
     image: veloxly/pysystemtrade:latest
+    pull_policy: never
     volumes:
       - /Users/adamb/WORK/TRADING/DATA/pysys-data:/app/data
       - /Users/adamb/WORK/TRADING/DATA/pysys-private:/pysystemtrade/private
       - /Users/adamb/WORK/TRADING/DATA/pysys-reports:/app/reports
       - /Users/adamb/WORK/TRADING/JOB_LOGS:/app/JOB_LOGS:ro
+      # Veloxly custom instrument config: adds micro contracts not in pysystemtrade
+      # (e.g. MXP_MICRO/MXP/CME/2500) so check_external_position_break doesn't crash
+      - /Users/adamb/WORK/TRADING/DATA/pysys-private/ib_config_futures_veloxly.csv:/pysystemtrade/sysbrokers/IB/config/ib_config_futures.csv:ro
     environment:
       DATA_MODE: "local"
       PYSYS_CODE: /pysystemtrade

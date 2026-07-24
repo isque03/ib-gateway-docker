@@ -3,7 +3,7 @@
 #
 # Uses local disk for data (no gcsfuse). GCS is backup only, synced nightly.
 #
-# Image: veloxly/pysystemtrade-local-job:latest
+# Image: veloxly/pysystemtrade:latest
 # Compose: docker-compose.pysys-local.yml
 # Data:    ~/WORK/TRADING/DATA/pysys-data (bind mount → /app/data)
 #
@@ -16,10 +16,23 @@ JOB_NAME="$1"
 MODE="$2"             # Optional: "detached"
 COMPOSE_FILE="docker-compose.pysys-local.yml"
 SERVICE_NAME="pysystemtrade-local-job"
+REQUIRED_IMAGE="veloxly/pysystemtrade:latest"
 
 if [ -z "$JOB_NAME" ]; then
   echo "Usage: $0 <JOB_COMMAND> [detached]"
   exit 1
+fi
+
+# Preflight: local image must exist. Compose pull_policy=never will also fail,
+# but this gives an actionable rebuild hint instead of a cryptic pull error.
+if ! /usr/local/bin/docker image inspect "$REQUIRED_IMAGE" >/dev/null 2>&1; then
+  echo " -> ERROR: Required Docker image missing: $REQUIRED_IMAGE" >&2
+  echo "    Cron jobs cannot update prices/rolls until this image is restored." >&2
+  echo "    Rebuild with:" >&2
+  echo "      cd /Users/adamb/WORK/TRADING/ib-gateway-docker && ./rebuild-all.sh --no-push" >&2
+  echo "    Or locally:" >&2
+  echo "      cd /Users/adamb/WORK/TRADING/PYSYS_STAGING && ./build.sh" >&2
+  exit 127
 fi
 
 # Sanitize JOB_NAME for container names (replace invalid chars)
@@ -39,12 +52,18 @@ COMMON_FLAGS=(
 
 if [ "$MODE" = "detached" ]; then
   echo "Starting job '$JOB_NAME' in detached mode as container '$CONTAINER_NAME'..."
-  echo "  Using image: veloxly/pysystemtrade-local-job:latest"
+  echo "  Using image: $REQUIRED_IMAGE"
   /usr/local/bin/docker compose -f "$ROOT_FOLDER$COMPOSE_FILE" run -d "${COMMON_FLAGS[@]}" "$SERVICE_NAME"
   echo " -> Container $CONTAINER_NAME started."
 else
   echo "Running job '$JOB_NAME' (container: $CONTAINER_NAME) and waiting for completion..."
-  echo "  Using image: veloxly/pysystemtrade:latest"
+  echo "  Using image: $REQUIRED_IMAGE"
   /usr/local/bin/docker compose -f "$ROOT_FOLDER$COMPOSE_FILE" run --rm "${COMMON_FLAGS[@]}" "$SERVICE_NAME"
-  echo " -> Job $JOB_NAME finished; container $CONTAINER_NAME removed."
+  EXIT_CODE=$?
+  if [ $EXIT_CODE -eq 0 ]; then
+    echo " -> Job $JOB_NAME finished OK; container $CONTAINER_NAME removed."
+  else
+    echo " -> ERROR: Job $JOB_NAME exited with code $EXIT_CODE; container $CONTAINER_NAME removed."
+    exit $EXIT_CODE
+  fi
 fi
