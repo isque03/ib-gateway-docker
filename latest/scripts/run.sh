@@ -10,6 +10,8 @@ echo "*************************************************************************"
 
 # shellcheck disable=SC1091
 source "${SCRIPT_PATH}/common.sh"
+# shellcheck disable=SC1091
+source "${SCRIPT_PATH}/mode_profile.sh"
 
 stop_ibc() {
 	echo ".> 😘 Received SIGINT or SIGTERM. Shutting down IB Gateway."
@@ -54,11 +56,14 @@ start_xvfb() {
 }
 
 start_vnc() {
+	# wait for X11 socket to be ready
+	wait_x_socket
 	# start VNC server
 	file_env 'VNC_SERVER_PASSWORD'
 	if [ -n "$VNC_SERVER_PASSWORD" ]; then
 		echo ".> Starting VNC server"
-		x11vnc -ncache_cr -display :1 -forever -shared -bg -noipv6 -passwd "$VNC_SERVER_PASSWORD" &
+		x11vnc -ncache_cr -display $DISPLAY -forever -shared -bg -noipv6 \
+			-passwd "$VNC_SERVER_PASSWORD" &
 		unset_env 'VNC_SERVER_PASSWORD'
 	else
 		echo ".> VNC server disabled"
@@ -97,75 +102,114 @@ start_process() {
 	start_IBC
 }
 
-###############################################################################
-#####		Common Start
-###############################################################################
-# start Xvfb
-start_xvfb
-
-# setup SSH Tunnel
-setup_ssh
-
-# Java heap size
-set_java_heap
-
-# start VNC server
-start_vnc
-
-###############################################################################
-#####		Paper, Live or both start process
-###############################################################################
-
-if [ "$TRADING_MODE" == "both" ] || [ "$DUAL_MODE" == "yes" ]; then
-	# start live and paper
-	DUAL_MODE=yes
-	export DUAL_MODE
-	# start live first
-	TRADING_MODE=live
-	# add _live subfix
-	_IBC_INI="${IBC_INI}"
-	export _IBC_INI
-	IBC_INI="${_IBC_INI}_${TRADING_MODE}"
-	if [ -n "$TWS_SETTINGS_PATH" ]; then
-		_TWS_SETTINGS_PATH="${TWS_SETTINGS_PATH}"
-		export _TWS_SETTINGS_PATH
-		TWS_SETTINGS_PATH="${_TWS_SETTINGS_PATH}_${TRADING_MODE}"
+set_mode_paths() {
+	local mode="$1"
+	if [[ "$DUAL_MODE" == "yes" ]]; then
+		IBC_INI="${_IBC_INI}_${mode}"
+		TWS_SETTINGS_PATH="${_TWS_SETTINGS_PATH}_${mode}"
 	else
-		# no TWS settings
-		_TWS_SETTINGS_PATH="${TWS_PATH}"
-		export _TWS_SETTINGS_PATH
-		TWS_SETTINGS_PATH="${_TWS_SETTINGS_PATH}_${TRADING_MODE}"
+		IBC_INI="$_IBC_INI"
+		TWS_SETTINGS_PATH="$_ORIGINAL_TWS_SETTINGS_PATH"
 	fi
+	export IBC_INI TWS_SETTINGS_PATH
+}
+
+###############################################################################
+#####		Validate profiles and start selected modes
+###############################################################################
+
+_IBC_INI="${IBC_INI}"
+_ORIGINAL_TWS_SETTINGS_PATH="${TWS_SETTINGS_PATH:-}"
+if [ -n "${TWS_SETTINGS_PATH:-}" ]; then
+	_TWS_SETTINGS_PATH="${TWS_SETTINGS_PATH}"
+else
+	_TWS_SETTINGS_PATH="${TWS_PATH}"
+fi
+export _IBC_INI _ORIGINAL_TWS_SETTINGS_PATH _TWS_SETTINGS_PATH
+
+RUN_LIVE=no
+RUN_PAPER=no
+DUAL_MODE=no
+case "$TRADING_MODE" in
+	live)
+		RUN_LIVE=yes
+		;;
+	paper)
+		RUN_PAPER=yes
+		;;
+	both)
+		DUAL_MODE=yes
+		export DUAL_MODE
+		RUN_LIVE=yes
+		RUN_PAPER=yes
+		;;
+	*)
+		echo ".> Invalid TRADING_MODE: $TRADING_MODE" >&2
+		exit 1
+		;;
+esac
+
+if [[ "$RUN_LIVE" == "yes" ]] && ! validate_mode live; then
+	RUN_LIVE=no
+	echo ".> Live gateway will not start" >&2
+fi
+if [[ "$RUN_PAPER" == "yes" ]] && ! validate_mode paper; then
+	RUN_PAPER=no
+	echo ".> Paper gateway will not start" >&2
+fi
+if [[ "$TRADING_MODE" == "both" && ( "$RUN_LIVE" != "yes" || "$RUN_PAPER" != "yes" ) ]]; then
+	echo ".> Dual mode requires valid live and paper profiles; exiting" >&2
+	exit 1
+fi
+if [[ "$RUN_LIVE" != "yes" && "$RUN_PAPER" != "yes" ]]; then
+	echo ".> No valid gateway mode remains; exiting" >&2
+	exit 1
 fi
 
-start_process
+# Run upstream pre-X hooks before starting the display server.
+if [ -n "$START_SCRIPTS" ]; then
+	run_scripts "$HOME/$START_SCRIPTS"
+fi
 
-if [ "$DUAL_MODE" == "yes" ]; then
-	# running dual mode, start paper
-	TRADING_MODE=paper
-	TWS_USERID="${TWS_USERID_PAPER}"
-	export TWS_USERID
+# Start shared Xvfb, SSH, Java heap, and VNC services.
+start_xvfb
+setup_ssh
+set_java_heap
+start_vnc
 
-	# handle password for dual mode
-	if [ -n "${TWS_PASSWORD_PAPER_FILE}" ]; then
-		TWS_PASSWORD_FILE="${TWS_PASSWORD_PAPER_FILE}"
-		export TWS_PASSWORD_FILE
-	else
-		TWS_PASSWORD="${TWS_PASSWORD_PAPER}"
-		export TWS_PASSWORD
-	fi
-	# disable duplicate ssh for vnc/rdp
-	SSH_VNC_PORT=
-	export SSH_VNC_PORT
-	# in dual mode, ssh remote always == api port
-	SSH_REMOTE_PORT=
-	export SSH_REMOTE_PORT
-	#
-	IBC_INI="${_IBC_INI}_${TRADING_MODE}"
-	TWS_SETTINGS_PATH="${_TWS_SETTINGS_PATH}_${TRADING_MODE}"
+# Preserve upstream hooks that require a working X environment.
+if [ -n "$X_SCRIPTS" ]; then
+	wait_x_socket
+	run_scripts "$HOME/$X_SCRIPTS"
+fi
 
-	sleep 15
+if [[ "$RUN_LIVE" == "yes" ]]; then
+	TRADING_MODE=live
+	apply_mode_profile live
+	select_mode_credentials live
+	set_mode_paths live
 	start_process
+fi
+
+if [[ "$RUN_PAPER" == "yes" ]]; then
+	TRADING_MODE=paper
+	apply_mode_profile paper
+	select_mode_credentials paper
+	# Disable duplicate SSH/VNC forwarding for the second mode.
+	SSH_VNC_PORT=
+	SSH_RDP_PORT=
+	SSH_REMOTE_PORT=
+	export SSH_VNC_PORT SSH_RDP_PORT SSH_REMOTE_PORT
+	set_mode_paths paper
+	if [[ "$RUN_LIVE" == "yes" ]]; then
+		sleep 15
+	fi
+	start_process
+fi
+
+# Preserve upstream hooks that run after the selected Gateway sessions start.
+if [ -n "$IBC_SCRIPTS" ]; then
+	run_scripts "$HOME/$IBC_SCRIPTS"
 fi
 
 trap stop_ibc SIGINT SIGTERM

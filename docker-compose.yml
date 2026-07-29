@@ -3,23 +3,25 @@ services:
   ib-gateway:
     restart: always
     build:
-      context: ./latest
-      platforms:
-       - "linux/amd64"
-      tags:
-        - "ghcr.io/gnzsnz/ib-gateway:latest"
-        - "us-east4-docker.pkg.dev/veloxly/pysystemtrade/ib-gateway:latest"
-    image: ghcr.io/gnzsnz/ib-gateway:latest
+      context: .
+      dockerfile: Dockerfile.veloxly
+    image: veloxly/ib-gateway:dual-profile
+    env_file:
+      - ./profiles/live.env
+      - ./profiles/paper.env
     environment:
       TWS_USERID: ${TWS_USERID}
       TWS_PASSWORD: ${TWS_PASSWORD}
-      TRADING_MODE: ${TRADING_MODE:-paper}
+      TWS_PASSWORD_FILE: ${TWS_PASSWORD_FILE:-}
+      TRADING_MODE: ${TRADING_MODE:?TRADING_MODE must be explicitly set to both}
       TWS_USERID_PAPER: ${TWS_USERID_PAPER:-}
       TWS_PASSWORD_PAPER: ${TWS_PASSWORD_PAPER:-}
+      TWS_PASSWORD_PAPER_FILE: ${TWS_PASSWORD_PAPER_FILE:-}
       TWS_SETTINGS_PATH: ${TWS_SETTINGS_PATH:-}
       TWS_ACCEPT_INCOMING: ${TWS_ACCEPT_INCOMING:-manual}
       READ_ONLY_API: ${READ_ONLY_API:-}
       VNC_SERVER_PASSWORD: ${VNC_SERVER_PASSWORD:-}
+      VNC_SERVER_PASSWORD_FILE: ${VNC_SERVER_PASSWORD_FILE:-}
       TWOFA_TIMEOUT_ACTION: ${TWOFA_TIMEOUT_ACTION:-exit}
       BYPASS_WARNING: ${BYPASS_WARNING:-}
       AUTO_RESTART_TIME: ${AUTO_RESTART_TIME:-}
@@ -34,7 +36,7 @@ services:
       TIME_ZONE: ${TIME_ZONE:-Etc/UTC}
       TZ: ${TIME_ZONE:-Etc/UTC}
       CUSTOM_CONFIG: ${CUSTOM_CONFIG:-NO}
-      JAVA_HEAP_SIZE: ${JAVA_HEAP_SIZE:-}
+      JAVA_HEAP_SIZE: ${JAVA_HEAP_SIZE:-1024}
       SSH_TUNNEL: ${SSH_TUNNEL:-}
       SSH_OPTIONS: ${SSH_OPTIONS:-}
       SSH_ALIVE_INTERVAL: ${SSH_ALIVE_INTERVAL:-}
@@ -50,12 +52,13 @@ services:
     #      - ${PWD}/tws_settings/:${TWS_SETTINGS_PATH:-/home/ibgateway/Jts}
     #      - ${PWD}/ssh/:/home/ibgateway/.ssh
     ports:
-      - "4001:4003"
-      - "4002:4004"
-      - "0.0.0.0:5900:5900"
+      - "127.0.0.1:4001:4003"
+      - "127.0.0.1:4002:4004"
+      - "127.0.0.1:5900:5900"
     networks:
       - ibnet
 
 networks:
   ibnet:
-    driver: bridge
+    external: true
+    name: algo-trader_ibnet
