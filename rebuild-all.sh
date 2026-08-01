@@ -16,14 +16,14 @@
 # - Both folders are synced with origin/master (isque03 fork)
 #
 # Usage:
-#   ./rebuild-all.sh [--no-push]
+#   ./rebuild-all.sh [--push]
 #
 # Options:
-#   --no-push    Build base image locally only (don't push to GCP registry)
+#   --push        Also push the base image to the GCP registry (opt-in)
 #
 # Examples:
-#   ./rebuild-all.sh              # Build and push base image to GCP
-#   ./rebuild-all.sh --no-push    # Build base image locally only
+#   ./rebuild-all.sh              # Build images locally only
+#   ./rebuild-all.sh --push       # Build and push the base image to GCP
 #
 # Exit codes:
 #   0  - Success
@@ -51,13 +51,14 @@ if [ ! -d "$PYSYS_STAGING_DIR" ]; then
     exit 1
 fi
 
-# Parse arguments
-PUSH_TO_GCP=true
-if [ "$1" == "--no-push" ]; then
-    PUSH_TO_GCP=false
-elif [ -n "$1" ]; then
+# Parse arguments. Local builds are the default; remote publishing must be
+# requested explicitly so routine recovery cannot repopulate Artifact Registry.
+PUSH_TO_GCP=false
+if [ "${1:-}" == "--push" ]; then
+    PUSH_TO_GCP=true
+elif [ -n "${1:-}" ]; then
     echo -e "${RED}Error: Unknown argument: $1${NC}" >&2
-    echo "Usage: $0 [--no-push]"
+    echo "Usage: $0 [--push]"
     exit 3
 fi
 
