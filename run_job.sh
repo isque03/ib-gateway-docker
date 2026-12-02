@@ -18,6 +18,27 @@ COMPOSE_FILE="docker-compose.pysys-local.yml"
 SERVICE_NAME="pysystemtrade-local-job"
 REQUIRED_IMAGE="veloxly/pysystemtrade:latest"
 
+update_roll_alert() {
+  case "$JOB_NAME" in
+    auto_check_roll_status|run_auto_roll_expired) ;;
+    *) return 0 ;;
+  esac
+
+  local exit_code="$1"
+  local log_dir="${ROOT_FOLDER%/}/../JOB_LOGS"
+  local alert="$log_dir/ALERT_${JOB_NAME}"
+  if [ "$exit_code" -eq 0 ]; then
+    if [ -f "$alert" ]; then
+      rm -f "$alert"
+    fi
+    return
+  fi
+
+  local message="$(date -u +%Y-%m-%dT%H:%M:%SZ) $JOB_NAME failed (exit $exit_code). See $log_dir/job_${JOB_NAME}.log"
+  printf '%s\n' "$message" > "$alert"
+  /usr/bin/logger -p user.err -t veloxly-roll "$message"
+}
+
 if [ -z "$JOB_NAME" ]; then
   echo "Usage: $0 <JOB_COMMAND> [detached]"
   exit 1
@@ -32,6 +53,7 @@ if ! /usr/local/bin/docker image inspect "$REQUIRED_IMAGE" >/dev/null 2>&1; then
   echo "      cd /Users/adamb/WORK/TRADING/ib-gateway-docker && ./rebuild-all.sh --no-push" >&2
   echo "    Or locally:" >&2
   echo "      cd /Users/adamb/WORK/TRADING/PYSYS_STAGING && ./build.sh" >&2
+  update_roll_alert 127
   exit 127
 fi
 
@@ -60,6 +82,7 @@ else
   echo "  Using image: $REQUIRED_IMAGE"
   /usr/local/bin/docker compose -f "$ROOT_FOLDER$COMPOSE_FILE" run --rm "${COMMON_FLAGS[@]}" "$SERVICE_NAME"
   EXIT_CODE=$?
+  update_roll_alert "$EXIT_CODE"
   if [ $EXIT_CODE -eq 0 ]; then
     echo " -> Job $JOB_NAME finished OK; container $CONTAINER_NAME removed."
   else

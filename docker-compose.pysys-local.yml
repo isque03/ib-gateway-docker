@@ -21,6 +21,12 @@ services:
       # Veloxly custom instrument config: adds micro contracts not in pysystemtrade
       # (e.g. MXP_MICRO/MXP/CME/2500) so check_external_position_break doesn't crash
       - /Users/adamb/WORK/TRADING/DATA/pysys-private/ib_config_futures_veloxly.csv:/pysystemtrade/sysbrokers/IB/config/ib_config_futures.csv:ro
+      # Roll recovery fixes for cron jobs using the locally pinned image.
+      - /Users/adamb/WORK/TRADING/PYSYS_STAGING/pysystemtrade/sysproduction/linux/scripts/auto_check_roll_status.py:/pysystemtrade/sysproduction/linux/scripts/auto_check_roll_status.py:ro
+      - /Users/adamb/WORK/TRADING/PYSYS_STAGING/pysystemtrade/sysproduction/linux/scripts/run_auto_roll_expired.py:/pysystemtrade/sysproduction/linux/scripts/run_auto_roll_expired.py:ro
+      - /Users/adamb/WORK/TRADING/PYSYS_STAGING/pysystemtrade/sysproduction/interactive_update_roll_status.py:/pysystemtrade/sysproduction/interactive_update_roll_status.py:ro
+      - /Users/adamb/WORK/TRADING/PYSYS_STAGING/pysystemtrade/sysproduction/data/controls.py:/pysystemtrade/sysproduction/data/controls.py:ro
+      - /Users/adamb/WORK/TRADING/PYSYS_STAGING/pysystemtrade/sysproduction/reporting/data/rolls.py:/pysystemtrade/sysproduction/reporting/data/rolls.py:ro
     environment:
       DATA_MODE: "local"
       PYSYS_CODE: /pysystemtrade
