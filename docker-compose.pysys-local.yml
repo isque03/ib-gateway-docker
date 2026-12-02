@@ -27,6 +27,8 @@ services:
       - /Users/adamb/WORK/TRADING/PYSYS_STAGING/pysystemtrade/sysproduction/interactive_update_roll_status.py:/pysystemtrade/sysproduction/interactive_update_roll_status.py:ro
       - /Users/adamb/WORK/TRADING/PYSYS_STAGING/pysystemtrade/sysproduction/data/controls.py:/pysystemtrade/sysproduction/data/controls.py:ro
       - /Users/adamb/WORK/TRADING/PYSYS_STAGING/pysystemtrade/sysproduction/reporting/data/rolls.py:/pysystemtrade/sysproduction/reporting/data/rolls.py:ro
+      # Keep ICE expiry timestamps out of IB historical-price requests.
+      - /Users/adamb/WORK/TRADING/PYSYS_STAGING/pysystemtrade/sysbrokers/IB/client/ib_price_client.py:/pysystemtrade/sysbrokers/IB/client/ib_price_client.py:ro
     environment:
       DATA_MODE: "local"
       PYSYS_CODE: /pysystemtrade
